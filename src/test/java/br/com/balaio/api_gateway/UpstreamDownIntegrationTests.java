@@ -41,7 +41,7 @@ class UpstreamDownIntegrationTests {
 
         assertThat(response.statusCode()).isEqualTo(503);
         assertThat(response.body()).isEqualTo("{\"dados\":null,\"erro\":{\"codigo\":\"SERVICO_INDISPONIVEL\","
-                + "\"mensagem\":\"Serviço temporariamente indisponível. Tente novamente em instantes.\"}}");
+                + "\"mensagem\":\"Este serviço está temporariamente indisponível. Tente novamente em alguns instantes.\"}}");
     }
 
     @Test
@@ -54,7 +54,7 @@ class UpstreamDownIntegrationTests {
 
         assertThat(response.statusCode()).isEqualTo(404);
         assertThat(response.body()).isEqualTo("{\"dados\":null,\"erro\":{\"codigo\":\"RECURSO_NAO_ENCONTRADO\","
-                + "\"mensagem\":\"Recurso não encontrado.\"}}");
+                + "\"mensagem\":\"Não encontramos o conteúdo que você procura. Confira o endereço e tente novamente.\"}}");
     }
 
     private static int closedPort() {

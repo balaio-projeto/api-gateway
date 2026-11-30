@@ -336,6 +336,8 @@ class ApiGatewayApplicationTests {
                 route("community", "/api/v1/estado/videosSalvos", "comprador"),
                 route("community", "/api/v1/estado/historicoBusca", "comprador"),
                 route("community", "/api/v1/artesaos/ana/reputacao", "comprador"),
+                route("community", "/api/v1/pecas/jarra/avaliacoes", "comprador"),
+                route("community", "/api/v1/artesaos/ana/avaliacoes", "comprador"),
                 route("events", "/api/v1/eventos", "comprador"),
                 route("events", "/api/v1/eventos/feira", "comprador"),
                 route("events", "/api/v1/admin/eventos", "admin"),
@@ -350,7 +352,7 @@ class ApiGatewayApplicationTests {
             "/api/v1/referencias", "/api/v1/arquivos/pecas/jarra.jpg", "/api/v1/fretes",
             "/api/v1/eventos", "/api/v1/eventos/feira", "/api/v1/videos", "/api/v1/videos/video",
             "/api/v1/videos/video/comentarios", "/api/v1/videos/video/arquivo", "/api/v1/videos/video/capa",
-            "/api/v1/artesaos/ana/reputacao",
+            "/api/v1/artesaos/ana/reputacao", "/api/v1/pecas/jarra/avaliacoes", "/api/v1/artesaos/ana/avaliacoes",
             "/api/v1/arquivos/perfis/12345678-1234-1234-1234-123456789abc" })
     void permiteGetPublicoSemCredenciais(String path) throws Exception {
         assertThat(send("GET", path, null).statusCode()).isEqualTo(200);
@@ -398,7 +400,7 @@ class ApiGatewayApplicationTests {
                 "X-Papel", "admin", "X-Authenticated-User", "forjado", "X-User", "forjado",
                 "Forwarded", "for=attacker;proto=https", "X-Forwarded-For", "203.0.113.99",
                 "X-Forwarded-Host", "evil.example", "X-Forwarded-Proto", "https",
-                "X-Correlation-Id", "correlacao-123");
+                "X-Balaio-Client-Ip", "198.51.100.1", "X-Correlation-Id", "correlacao-123");
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.headers().allValues("Set-Cookie")).contains(UPSTREAM_SESSION_COOKIE, UPSTREAM_VISITOR_COOKIE);
         assertThat(response.headers().firstValue("X-Upstream")).hasValue("community");
@@ -418,7 +420,19 @@ class ApiGatewayApplicationTests {
         assertThat(String.join(",", request.header("X-Forwarded-For"))).doesNotContain("203.0.113.99");
         assertThat(String.join(",", request.header("X-Forwarded-Host"))).doesNotContain("evil.example");
         assertThat(String.join(",", request.header("X-Forwarded-Proto"))).doesNotContain("https");
+        assertThat(request.header("X-Balaio-Client-Ip")).containsExactly("203.0.113.99");
         assertThat(request.header("X-Correlation-Id")).containsExactly("correlacao-123");
+    }
+
+    @Test
+    void loginBloqueadoNoPerfilChegaComo429ERetryAfter() throws Exception {
+        var response = send("POST", "/api/v1/auth/login", "{\"email\":\"a@b.test\",\"senha\":\"x\"}",
+                "Origin", ORIGIN, "X-Teste-Muitas-Tentativas", "sim");
+
+        assertThat(response.statusCode()).isEqualTo(429);
+        assertThat(response.headers().firstValue("Retry-After")).hasValue("60");
+        assertThat(response.body()).contains("MUITAS_TENTATIVAS");
+        assertThat(received().header("X-Balaio-Client-Ip")).hasSize(1);
     }
 
     @Test
@@ -884,7 +898,13 @@ class ApiGatewayApplicationTests {
                     RECEIVED.add(new ReceivedRequest(service, exchange.getRequestMethod(),
                             exchange.getRequestURI().getRawPath(), exchange.getRequestURI().getRawQuery(), headers,
                             new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
-                    byte[] body = ("{\"dados\":{\"servico\":\"" + service + "\"},\"erro\":null}").getBytes(StandardCharsets.UTF_8);
+                    boolean muitasTentativas = exchange.getRequestHeaders().containsKey("X-Teste-Muitas-Tentativas");
+                    byte[] body = (muitasTentativas
+                            ? "{\"dados\":null,\"erro\":{\"codigo\":\"MUITAS_TENTATIVAS\",\"mensagem\":\"Muitas tentativas.\"}}"
+                            : "{\"dados\":{\"servico\":\"" + service + "\"},\"erro\":null}").getBytes(StandardCharsets.UTF_8);
+                    if (muitasTentativas) {
+                        exchange.getResponseHeaders().add("Retry-After", "60");
+                    }
                     exchange.getResponseHeaders().add("Content-Type", "application/json; charset=UTF-8");
                     exchange.getResponseHeaders().add("X-Upstream", service);
                     exchange.getResponseHeaders().add("Set-Cookie", UPSTREAM_SESSION_COOKIE);
@@ -893,7 +913,7 @@ class ApiGatewayApplicationTests {
                         exchange.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
                         exchange.getResponseHeaders().add("Access-Control-Allow-Credentials", "true");
                     }
-                    exchange.sendResponseHeaders(200, body.length);
+                    exchange.sendResponseHeaders(muitasTentativas ? 429 : 200, body.length);
                     exchange.getResponseBody().write(body);
                     exchange.close();
                 });

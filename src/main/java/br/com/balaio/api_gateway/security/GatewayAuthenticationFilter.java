@@ -18,9 +18,15 @@ import org.springframework.web.filter.OncePerRequestFilter;
 final class GatewayAuthenticationFilter extends OncePerRequestFilter {
     private final JwtDecoder decoder;
     private final GatewayAccessPolicy policy = new GatewayAccessPolicy();
+    private final GatewayClientAddress clientAddress;
 
     GatewayAuthenticationFilter(JwtDecoder decoder) {
+        this(decoder, GatewayClientAddress.onlyPrivateNetworks());
+    }
+
+    GatewayAuthenticationFilter(JwtDecoder decoder, GatewayClientAddress clientAddress) {
         this.decoder = decoder;
+        this.clientAddress = clientAddress;
     }
 
     @Override
@@ -45,7 +51,8 @@ final class GatewayAuthenticationFilter extends OncePerRequestFilter {
                 if (identity != null && !access.accepts(identity.getClaimAsString("papel"))) {
                     throw new GatewayRejection(403);
                 }
-                forwarded = new GatewayRequestWrapper(request, identity == null ? null : identity.getTokenValue());
+                forwarded = new GatewayRequestWrapper(request, identity == null ? null : identity.getTokenValue(),
+                        clientAddress.resolve(request));
             }
         } catch (GatewayRejection rejection) {
             GatewayErrors.write(response, rejection.status());

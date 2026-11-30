@@ -77,6 +77,8 @@ class CommunityRoutingIntegrationTests {
         "/api/v1/estado/favoritos",
         "/api/v1/artesaos/artesao-123/reputacao",
         "/api/v1/pecas/vaso/perguntas",
+        "/api/v1/pecas/vaso/avaliacoes",
+        "/api/v1/artesaos/artesao-123/avaliacoes",
         "/api/v1/pedidos/abc/conversa",
         "/api/v1/pedidos/abc/conversa/leitura",
         "/api/v1/videos/abc/visualizacoes",

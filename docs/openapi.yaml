@@ -3854,6 +3854,20 @@ components:
           description: >-
             Código do cupom (normalizado para maiúsculas). Ausente ou em branco aplica a promoção automática de maior
             desconto, se houver.
+        observacao:
+          type: string
+          maxLength: 500
+          description: Observação opcional para o artesão. Aceita quebras de linha; caracteres de controle são recusados.
+        ehPresente:
+          type: boolean
+          description: Indica pedido para presente. Sem ele, mensagemPresente e ocultarValores são ignorados.
+        mensagemPresente:
+          type: string
+          maxLength: 300
+          description: Mensagem do cartão de presente.
+        ocultarValores:
+          type: boolean
+          description: Pede ao artesão para não incluir valores na embalagem.
     Item:
       type: object
       properties:

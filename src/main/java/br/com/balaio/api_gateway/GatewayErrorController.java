@@ -24,13 +24,13 @@ class GatewayErrorController implements ErrorController {
         String mensagem;
         if (status == 404) {
             codigo = "RECURSO_NAO_ENCONTRADO";
-            mensagem = "Recurso não encontrado.";
+            mensagem = "Não encontramos o conteúdo que você procura. Confira o endereço e tente novamente.";
         } else if (status >= 500) {
             codigo = "ERRO_INTERNO";
-            mensagem = "Não foi possível concluir a requisição. Tente novamente.";
+            mensagem = "Não foi possível concluir sua solicitação agora. Tente novamente em alguns instantes.";
         } else {
             codigo = "REQUISICAO_INVALIDA";
-            mensagem = "Requisição inválida.";
+            mensagem = "Não foi possível processar sua solicitação. Confira os dados e tente novamente.";
         }
         return ResponseEntity.status(status)
                 .contentType(MediaType.APPLICATION_JSON)

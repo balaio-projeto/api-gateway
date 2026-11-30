@@ -15,11 +15,11 @@ final class GatewayErrors {
         switch (status) {
             case 400 -> {
                 code = "REQUISICAO_INVALIDA";
-                message = "Requisição inválida.";
+                message = "Não foi possível processar sua solicitação. Confira os dados e tente novamente.";
             }
             case 403 -> {
                 code = "SEM_PERMISSAO";
-                message = "Você não tem permissão para continuar.";
+                message = "Sua conta não tem permissão para acessar esta área.";
             }
             default -> {
                 status = 401;
@@ -33,7 +33,7 @@ final class GatewayErrors {
     /** Falha de conexão ou timeout com o serviço de destino: mesmo envelope, sem detalhes internos. */
     static void writeUnavailable(HttpServletResponse response) throws IOException {
         writeEnvelope(response, 503, "SERVICO_INDISPONIVEL",
-                "Serviço temporariamente indisponível. Tente novamente em instantes.");
+                "Este serviço está temporariamente indisponível. Tente novamente em alguns instantes.");
     }
 
     private static void writeEnvelope(HttpServletResponse response, int status, String code, String message)
