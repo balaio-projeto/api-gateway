@@ -38,7 +38,7 @@ class GatewayUpstreamFailureTests {
         assertThat(response.getContentType()).startsWith("application/json");
         assertThat(response.getContentAsString())
                 .isEqualTo("{\"dados\":null,\"erro\":{\"codigo\":\"SERVICO_INDISPONIVEL\","
-                        + "\"mensagem\":\"Serviço temporariamente indisponível. Tente novamente em instantes.\"}}");
+                        + "\"mensagem\":\"Este serviço está temporariamente indisponível. Tente novamente em alguns instantes.\"}}");
     }
 
     @Test

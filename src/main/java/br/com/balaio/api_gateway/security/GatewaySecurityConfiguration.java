@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.util.Base64;
 import java.util.regex.Pattern;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -48,8 +49,10 @@ public class GatewaySecurityConfiguration {
     }
 
     @Bean
-    FilterRegistrationBean<GatewayAuthenticationFilter> gatewayAuthenticationFilter(NimbusJwtDecoder decoder) {
-        var registration = new FilterRegistrationBean<>(new GatewayAuthenticationFilter(decoder));
+    FilterRegistrationBean<GatewayAuthenticationFilter> gatewayAuthenticationFilter(NimbusJwtDecoder decoder,
+            @Value("${balaio.gateway.trusted-proxies:}") String trustedProxies) {
+        var registration = new FilterRegistrationBean<>(
+                new GatewayAuthenticationFilter(decoder, new GatewayClientAddress(trustedProxies)));
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
         return registration;
     }

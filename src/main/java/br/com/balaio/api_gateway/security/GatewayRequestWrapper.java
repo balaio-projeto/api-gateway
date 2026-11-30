@@ -18,7 +18,7 @@ final class GatewayRequestWrapper extends HttpServletRequestWrapper {
     private final Map<String, List<String>> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     private final Cookie[] cookies;
 
-    GatewayRequestWrapper(HttpServletRequest request, String validatedToken) {
+    GatewayRequestWrapper(HttpServletRequest request, String validatedToken, String resolvedClientAddress) {
         super(request);
         for (String name : Collections.list(request.getHeaderNames())) {
             if (!untrusted(name) && !"Authorization".equalsIgnoreCase(name) && !"Cookie".equalsIgnoreCase(name)) {
@@ -45,6 +45,9 @@ final class GatewayRequestWrapper extends HttpServletRequestWrapper {
         }
         if (validatedToken != null) {
             headers.put("Authorization", List.of("Bearer " + validatedToken));
+        }
+        if (resolvedClientAddress != null) {
+            headers.put(GatewayClientAddress.HEADER, List.of(resolvedClientAddress));
         }
         cookies = request.getCookies() == null ? null : Arrays.stream(request.getCookies())
                 .filter(cookie -> !GatewayCredentials.SESSION_COOKIE.equals(cookie.getName()))
@@ -74,7 +77,7 @@ final class GatewayRequestWrapper extends HttpServletRequestWrapper {
 
     private boolean untrusted(String name) {
         String lower = name.toLowerCase(Locale.ROOT);
-        return lower.equals("forwarded") || lower.startsWith("x-forwarded-")
+        return lower.equals("forwarded") || lower.startsWith("x-forwarded-") || lower.equals("x-balaio-client-ip")
                 || lower.startsWith("x-user") || lower.startsWith("x-account") || lower.startsWith("x-role")
                 || lower.startsWith("x-papel") || lower.startsWith("x-auth") || lower.startsWith("x-identity")
                 || lower.startsWith("x-principal") || lower.startsWith("x-remote-user") || lower.equals("remote-user")

@@ -69,8 +69,8 @@ final class GatewayAccessPolicy {
                 return Access.ARTESAO;
             }
         }
-        if (read && (path.matches("/api/v1/pecas(?:/[^/]+(?:/(?:historico|relacionadas|perguntas))?)?")
-                || path.matches("/api/v1/artesaos(?:/[^/]+(?:/(?:pecas|reputacao))?)?")
+        if (read && (path.matches("/api/v1/pecas(?:/[^/]+(?:/(?:historico|relacionadas|perguntas|avaliacoes))?)?")
+                || path.matches("/api/v1/artesaos(?:/[^/]+(?:/(?:pecas|reputacao|avaliacoes))?)?")
                 || path.matches("/api/v1/coletivos(?:/[^/]+)?")
                 || path.equals("/api/v1/referencias") || path.matches("/api/v1/arquivos/pecas/[^/]+")
                 || path.matches("/api/v1/arquivos/perfis/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
