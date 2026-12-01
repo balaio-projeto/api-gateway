@@ -124,4 +124,4 @@ O teste cobre 45 exemplos de roteamento, JWT, Cookie/Bearer, falsificação de i
 
 As regras de acesso por operação (público, autenticado, artesão, administrador) estão em `GatewayAccessPolicy`. A especificação não as repete em cada operação.
 
-Para atualizar, suba os serviços e baixe os `/v3/api-docs` de cada um. Se uma rota nova for adicionada ao `application.yaml`, ela precisa ser incluída na geração.
+Para atualizar, suba os serviços e baixe os `/v3/api-docs` de cada um. Se uma rota nova for adicionada ao `application.yaml`, ela precisa ser incluída na geração. `OpenApiCoverageTests` falha quando um caminho do `application.yaml` ou uma operação de `docs/matriz-rotas.csv` não está no `openapi.yaml`; não confere parâmetros, esquemas nem respostas.
