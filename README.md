@@ -124,4 +124,19 @@ O teste cobre 45 exemplos de roteamento, JWT, Cookie/Bearer, falsificação de i
 
 As regras de acesso por operação (público, autenticado, artesão, administrador) estão em `GatewayAccessPolicy`. A especificação não as repete em cada operação.
 
-Para atualizar, suba os serviços e baixe os `/v3/api-docs` de cada um. Se uma rota nova for adicionada ao `application.yaml`, ela precisa ser incluída na geração.
+Para atualizar, suba os serviços e baixe os `/v3/api-docs` de cada um. Se uma rota nova for adicionada ao `application.yaml`, ela precisa ser incluída na geração. `OpenApiCoverageTests` falha quando um caminho do `application.yaml` ou uma operação de `docs/matriz-rotas.csv` não está no `openapi.yaml`; não confere parâmetros, esquemas nem respostas.
+
+## Documentação navegável (Swagger UI)
+
+O gateway serve o `docs/openapi.yaml` com Swagger UI, sem login:
+
+| Endereço | Conteúdo |
+|---|---|
+| `/docs` | Página do Swagger UI |
+| `/docs/openapi.yaml` | A especificação (a mesma de `docs/openapi.yaml`, copiada para `static/docs` no build) |
+
+Localmente: http://localhost:8080/docs. No site publicado, o frontend repassa `/docs` ao gateway (`Balaio-Front/Frontend/src/app/docs`), então o endereço é `/docs` no domínio do site.
+
+Os recursos do Swagger UI vêm do WebJar `org.webjars:swagger-ui`, servido em `/docs/assets`. Ao trocar a versão, altere `swagger-ui.version` no `pom.xml`; `DocumentacaoPublicaTests` falha se os arquivos não forem encontrados. O `docs/openapi.yaml` entra na imagem Docker por `COPY docs/openapi.yaml` no `Dockerfile`.
+
+Em "Try it out", o servidor padrão é o mesmo endereço da documentação. Entre antes por `POST /api/v1/auth/login`: o navegador guarda o cookie `balaio_sessao` e envia nas chamadas seguintes.

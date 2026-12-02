@@ -10,7 +10,19 @@ info:
     busca do catálogo) trazem o papel exigido na descrição e em `security`; nas demais isso ainda não está refletido por
     operação. Erros seguem o envelope `{ "dados": null, "erro": { "codigo", "mensagem" } }`; o gateway responde 401
     `NAO_AUTENTICADO` sem token válido e 403 `SEM_PERMISSAO` quando o papel não é aceito.
+    As operações incluídas em 01/12/2026 (reativação de peça, avaliações públicas, painel e relatório do artesão
+    e foto da conta) também trazem o acesso na descrição.
+
+
+    **Autenticação.** Crie a conta em `POST /api/v1/auth/cadastro` (comprador ou artesão) e entre em
+    `POST /api/v1/auth/login`. O login devolve o usuário e grava a sessão no cookie HttpOnly `balaio_sessao`, enviado
+    automaticamente pelo navegador (inclusive aqui, em "Try it out", quando a documentação e a API estão no mesmo
+    endereço). Clientes que não usam cookie enviam o mesmo JWT no cabeçalho `Authorization: Bearer <token>`. O token é
+    RS256, emitido pelo profile-service, e carrega o papel da conta (`comprador`, `artesao`, `organizador` ou `admin`).
+    Rotas públicas dispensam a sessão; as demais respondem 401 sem ela e 403 quando o papel não é aceito.
 servers:
+  - url: /
+    description: Mesmo endereço desta documentação
   - url: http://localhost:8080
     description: Desenvolvimento local
 paths:
@@ -100,6 +112,35 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/PecasListResponse'
+              example:
+                dados:
+                  - slug: vaso-bojudo-de-barro
+                    nome: Vaso Bojudo de Barro
+                    artesao: artesao-1
+                    territorio: Tracunhaém
+                    tecnica: Cerâmica & Barro
+                    categoria: Casa & Mesa
+                    tipo: Jarras & Vasos
+                    preco: 200.00
+                    desconto: 10.00
+                    disponibilidade: disponivel
+                    prazoProducaoDias: null
+                    historia:
+                      - Queimado em forno a lenha.
+                    imagem: /api/v1/arquivos/pecas/0b9d1c2e-5f4a-4c3b-9d6e-2a1f8e7c4b30.jpg
+                    avaliacao: 4.50
+                    totalAvaliacoes: 12
+                    situacao: publicada
+                    materiais:
+                      - Barro
+                    autentica: true
+                    inativadoEm: null
+                erro: null
+                paginacao:
+                  pagina: 1
+                  tamanho: 12
+                  total: 1
+                  totalPaginas: 1
     post:
       tags:
         - Catálogo
@@ -234,6 +275,91 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/PecaItemResponse'
+  /api/v1/pecas/{slug}/reativacao:
+    post:
+      tags:
+        - Catálogo
+      summary: Reativar uma peça inativada
+      description: >-
+        Somente o artesão dono da peça. O catálogo aceitaria a administração, mas o gateway só deixa passar contas de
+        artesão. Repetir a chamada numa peça já ativa devolve 200 sem alterar nada.
+      operationId: reativarPeca
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PecaItemResponse'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '404':
+          description: '`RECURSO_NAO_ENCONTRADO`: a peça não existe ou pertence a outro ateliê.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespostaErro'
+        '409':
+          description: '`PECA_INDISPONIVEL`: a peça está reservada ou já foi vendida.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespostaErro'
+      security:
+        - bearer-jwt: []
+  /api/v1/pecas/{slug}/avaliacoes:
+    get:
+      tags:
+        - Avaliações
+      summary: Avaliações públicas de uma peça com resumo (mais recentes primeiro, paginado)
+      description: >-
+        Público. Peça sem avaliações, inclusive um slug desconhecido, devolve 200 com a lista vazia e `media` nula.
+      operationId: avaliacoesDaPeca
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: pagina
+          in: query
+          required: false
+          description: Começa em zero.
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            default: 0
+        - name: tamanho
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 5
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnvelopeAvaliacoesPublicas'
+        '400':
+          description: '`REQUISICAO_INVALIDA`: página ou tamanho fora dos limites.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespostaErro'
   /api/v1/artesaos/{slug}/pecas:
     get:
       tags:
@@ -252,6 +378,35 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/PecasListResponse'
+  /api/v1/artesaos/{slug}/pecas/painel:
+    get:
+      tags:
+        - artesao-pecas-controller
+      summary: Peças do próprio ateliê, com a situação de venda
+      description: >-
+        Somente o artesão dono do ateliê (`slug` no formato `artesao-{id da conta}`). Inclui rascunhos e peças
+        inativadas. Cada peça traz `estadoVenda` (`disponivel`, `rascunho`, `inativada`, `reservada` ou `vendida`) e,
+        quando houver, `vendidaEmPedido`. Não é paginada.
+      operationId: listarPainel
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PecasListResponse'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+      security:
+        - bearer-jwt: []
   /api/v1/arquivos/pecas/{nome}:
     get:
       tags:
@@ -443,6 +598,9 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/LoginRequisicao'
+            example:
+              email: maria@exemplo.com
+              senha: senha-segura-123
         required: true
       responses:
         '200':
@@ -451,6 +609,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CadastroPublicoRespostaUsuarioPublicoResposta'
+              example:
+                dados:
+                  id: af58b270-9491-4321-9b12-e6becf88a465
+                  nome: Maria Silva
+                  email: maria@exemplo.com
+                  papel: comprador
+                  perfil: comprador
+                  imagem: null
+                erro: null
   /api/v1/auth/entrar:
     post:
       tags:
@@ -479,6 +646,11 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CadastroPublicoRequisicao'
+            example:
+              nome: Maria Silva
+              email: maria@exemplo.com
+              senha: senha-segura-123
+              perfil: comprador
         required: true
       responses:
         '200':
@@ -487,6 +659,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CadastroPublicoRespostaUsuarioPublicoResposta'
+              example:
+                dados:
+                  id: af58b270-9491-4321-9b12-e6becf88a465
+                  nome: Maria Silva
+                  email: maria@exemplo.com
+                  papel: comprador
+                  perfil: comprador
+                  imagem: null
+                erro: null
   /api/v1/auth/alterar-senha:
     post:
       tags:
@@ -722,6 +903,86 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CadastroPublicoRespostaUsuarioPublicoResposta'
+  /api/v1/usuario/imagem:
+    put:
+      tags:
+        - imagem-conta-controller
+      summary: Enviar ou trocar a foto da conta autenticada
+      description: >-
+        Qualquer conta autenticada. Aceita JPEG, PNG ou WebP de até 2 MB. Devolve a conta atualizada, com
+        `Cache-Control: no-store`.
+      operationId: enviarImagemConta
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                arquivo:
+                  type: string
+                  format: binary
+              required:
+                - arquivo
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CadastroPublicoRespostaUsuarioPublicoResposta'
+        '400':
+          description: '`ARQUIVO_INVALIDO` ou requisição sem a parte `arquivo`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespostaErro'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '409':
+          description: '`CONFLITO`: a imagem mudou durante a alteração.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespostaErro'
+        '413':
+          description: '`ARQUIVO_MUITO_GRANDE`: imagem acima de 2 MB.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespostaErro'
+        '415':
+          description: '`FORMATO_NAO_SUPORTADO`: o arquivo não é JPEG, PNG nem WebP.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespostaErro'
+        '503':
+          description: '`STORAGE_INDISPONIVEL`: o armazenamento de imagens está fora do ar.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespostaErro'
+      security:
+        - bearer-jwt: []
+    delete:
+      tags:
+        - imagem-conta-controller
+      summary: Remover a foto da conta autenticada
+      description: >-
+        Qualquer conta autenticada. Devolve a conta atualizada, com `Cache-Control: no-store`.
+      operationId: removerImagemConta
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CadastroPublicoRespostaUsuarioPublicoResposta'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+      security:
+        - bearer-jwt: []
   /api/v1/conta/{id}:
     patch:
       tags:
@@ -1219,6 +1480,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/JsonNode'
+            example:
+              sacola:
+                - slug: vaso-bojudo-de-barro
+                  quantidade: 1
         required: true
       responses:
         '200':
@@ -1299,6 +1564,14 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Checkout'
+            example:
+              itens:
+                - slug: vaso-bojudo-de-barro
+                  quantidade: 1
+              freteId: padrao
+              meio: checkout_pro
+              enderecoId: 6f1b7a52-2c3d-4e8f-9a10-5b4c3d2e1f00
+              observacao: Pode entregar em horário comercial.
         required: true
       responses:
         '202':
@@ -1767,6 +2040,83 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EnvelopeListaVendaArtesao'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+      security:
+        - bearer-jwt: []
+  /api/v1/artesao/vendas/relatorio:
+    get:
+      tags:
+        - artesao-painel-controller
+      summary: Relatório de vendas do artesão autenticado por período
+      description: >-
+        Somente artesão. Sem parâmetros, cobre os últimos 30 dias. Para um intervalo próprio, envie `de` e `ate`
+        juntos, com `periodo` vazio ou `personalizado`; o intervalo tem no máximo 366 dias. As datas seguem o fuso
+        America/Recife. A série é diária até 31 dias e mensal acima disso. A resposta usa `Cache-Control: no-store`.
+      operationId: relatorioVendas
+      parameters:
+        - name: periodo
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - 7d
+              - 30d
+              - 90d
+              - mes
+              - personalizado
+            default: 30d
+        - name: de
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: ate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnvelopeRelatorioVendas'
+        '400':
+          description: '`PERIODO_INVALIDO`: período desconhecido, datas ausentes ou invertidas, ou intervalo longo demais.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespostaErro'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+      security:
+        - bearer-jwt: []
+  /api/v1/artesao/painel/resumo:
+    get:
+      tags:
+        - artesao-painel-controller
+      summary: Resumo do painel do artesão autenticado
+      description: >-
+        Somente artesão. Se o catalog-service não responder a tempo, a resposta continua 200, com `parcial`
+        verdadeiro, `fontesIndisponiveis` igual a `["catalogo"]` e `pecasAtivas` e `avisos` nulos. A resposta usa
+        `Cache-Control: no-store`.
+      operationId: resumoPainel
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnvelopeResumoPainel'
         '401':
           $ref: '#/components/responses/NaoAutenticado'
         '403':
@@ -2851,6 +3201,58 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/ApiResponseReputacao'
+  /api/v1/artesaos/{artesaoSlug}/avaliacoes:
+    get:
+      tags:
+        - Avaliações
+      summary: Avaliações públicas recebidas pelo artesão com resumo (mais recentes primeiro, paginado)
+      description: >-
+        Público. O slug tem o formato `artesao-{id da conta}`. Artesão sem avaliações devolve 200 com a lista vazia e
+        `media` nula.
+      operationId: avaliacoesDoArtesao
+      parameters:
+        - name: artesaoSlug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: pagina
+          in: query
+          required: false
+          description: Começa em zero.
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            default: 0
+        - name: tamanho
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 5
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnvelopeAvaliacoesPublicas'
+        '400':
+          description: '`REQUISICAO_INVALIDA`: página ou tamanho fora dos limites.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespostaErro'
+        '404':
+          description: '`RECURSO_NAO_ENCONTRADO`: o slug não identifica um artesão.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespostaErro'
   /api/v1/artesao/conversas:
     get:
       tags:
@@ -5407,3 +5809,232 @@ components:
             $ref: '#/components/schemas/VideoModeracaoResponse'
         erro:
           $ref: '#/components/schemas/ApiError'
+    EnvelopeAvaliacoesPublicas:
+      type: object
+      properties:
+        dados:
+          $ref: '#/components/schemas/AvaliacoesPublicas'
+        erro:
+          type: 'null'
+    AvaliacoesPublicas:
+      type: object
+      properties:
+        resumo:
+          $ref: '#/components/schemas/ResumoAvaliacoes'
+        avaliacoes:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvaliacaoPublica'
+        pagina:
+          type: integer
+          format: int32
+        tamanho:
+          type: integer
+          format: int32
+        temMais:
+          type: boolean
+    ResumoAvaliacoes:
+      type: object
+      properties:
+        media:
+          type:
+            - number
+            - 'null'
+          description: Média com uma casa decimal; nula quando não há avaliações.
+        total:
+          type: integer
+          format: int32
+        distribuicao:
+          type: array
+          description: Uma faixa por nota, de 5 para 1.
+          items:
+            $ref: '#/components/schemas/FaixaDeNota'
+        aspectos:
+          type: array
+          description: Até 6 aspectos mais citados.
+          items:
+            $ref: '#/components/schemas/ContagemAspecto'
+    FaixaDeNota:
+      type: object
+      properties:
+        estrelas:
+          type: integer
+          format: int32
+        quantidade:
+          type: integer
+          format: int64
+    ContagemAspecto:
+      type: object
+      properties:
+        aspecto:
+          type: string
+        quantidade:
+          type: integer
+          format: int64
+    AvaliacaoPublica:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        nota:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 5
+        comentario:
+          type:
+            - string
+            - 'null'
+        aspectos:
+          type: array
+          items:
+            type: string
+        autor:
+          type: string
+          description: Primeiro nome e inicial do sobrenome, ou "Comprador".
+        criadaEm:
+          type: string
+          format: date-time
+    EnvelopeRelatorioVendas:
+      type: object
+      properties:
+        dados:
+          $ref: '#/components/schemas/RelatorioVendas'
+        erro:
+          type: 'null'
+    RelatorioVendas:
+      type: object
+      properties:
+        periodo:
+          $ref: '#/components/schemas/PeriodoRelatorioVendas'
+        receita:
+          type: number
+        frete:
+          type: number
+          description: Informado à parte; não entra na receita.
+        quantidadePedidos:
+          type: integer
+          format: int32
+        unidadesVendidas:
+          type: integer
+          format: int32
+        ticketMedio:
+          type: number
+        estadosConsiderados:
+          type: array
+          items:
+            type: string
+        formulaReceita:
+          type: string
+        ranking:
+          type: array
+          description: Peças ordenadas pela receita.
+          items:
+            $ref: '#/components/schemas/ItemRankingVendas'
+        serie:
+          $ref: '#/components/schemas/SerieReceita'
+    PeriodoRelatorioVendas:
+      type: object
+      properties:
+        de:
+          type: string
+          format: date
+        ate:
+          type: string
+          format: date
+        preset:
+          type: string
+        fusoHorario:
+          type: string
+    ItemRankingVendas:
+      type: object
+      properties:
+        slug:
+          type: string
+        unidades:
+          type: integer
+          format: int32
+        pedidos:
+          type: integer
+          format: int32
+        receita:
+          type: number
+        participacao:
+          type: number
+          description: Percentual da receita do período, com uma casa decimal.
+    SerieReceita:
+      type: object
+      properties:
+        granularidade:
+          type: string
+          enum:
+            - dia
+            - mes
+        pontos:
+          type: array
+          items:
+            $ref: '#/components/schemas/PontoReceita'
+    PontoReceita:
+      type: object
+      properties:
+        inicio:
+          type: string
+          format: date
+        receita:
+          type: number
+    EnvelopeResumoPainel:
+      type: object
+      properties:
+        dados:
+          $ref: '#/components/schemas/ResumoPainel'
+        erro:
+          type: 'null'
+    ResumoPainel:
+      type: object
+      properties:
+        versaoContrato:
+          type: string
+          example: painel-resumo.v1
+        faturamentoMes:
+          type: number
+        pedidosAAceitar:
+          type: integer
+          format: int32
+        emProducao:
+          type: integer
+          format: int32
+        enviados:
+          type: integer
+          format: int32
+        pecasAtivas:
+          type:
+            - integer
+            - 'null'
+          format: int64
+          description: Peças disponíveis ou reservadas; nulo quando o catálogo não responde.
+        avisos:
+          type:
+            - array
+            - 'null'
+          description: Peças vendidas ou inativadas; nulo quando o catálogo não responde.
+          items:
+            $ref: '#/components/schemas/AvisoPainel'
+        parcial:
+          type: boolean
+        fontesIndisponiveis:
+          type: array
+          items:
+            type: string
+        duracaoMs:
+          type: integer
+          format: int64
+    AvisoPainel:
+      type: object
+      properties:
+        slug:
+          type: string
+        nome:
+          type: string
+        motivo:
+          type: string
