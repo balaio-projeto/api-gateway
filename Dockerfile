@@ -4,6 +4,7 @@ WORKDIR /workspace
 
 COPY pom.xml ./
 COPY src ./src
+COPY docs/openapi.yaml ./docs/openapi.yaml
 
 RUN mvn -B -DskipTests package
 

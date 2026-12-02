@@ -12,7 +12,17 @@ info:
     `NAO_AUTENTICADO` sem token válido e 403 `SEM_PERMISSAO` quando o papel não é aceito.
     As operações incluídas em 01/12/2026 (reativação de peça, avaliações públicas, painel e relatório do artesão
     e foto da conta) também trazem o acesso na descrição.
+
+
+    **Autenticação.** Crie a conta em `POST /api/v1/auth/cadastro` (comprador ou artesão) e entre em
+    `POST /api/v1/auth/login`. O login devolve o usuário e grava a sessão no cookie HttpOnly `balaio_sessao`, enviado
+    automaticamente pelo navegador (inclusive aqui, em "Try it out", quando a documentação e a API estão no mesmo
+    endereço). Clientes que não usam cookie enviam o mesmo JWT no cabeçalho `Authorization: Bearer <token>`. O token é
+    RS256, emitido pelo profile-service, e carrega o papel da conta (`comprador`, `artesao`, `organizador` ou `admin`).
+    Rotas públicas dispensam a sessão; as demais respondem 401 sem ela e 403 quando o papel não é aceito.
 servers:
+  - url: /
+    description: Mesmo endereço desta documentação
   - url: http://localhost:8080
     description: Desenvolvimento local
 paths:
@@ -102,6 +112,35 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/PecasListResponse'
+              example:
+                dados:
+                  - slug: vaso-bojudo-de-barro
+                    nome: Vaso Bojudo de Barro
+                    artesao: artesao-1
+                    territorio: Tracunhaém
+                    tecnica: Cerâmica & Barro
+                    categoria: Casa & Mesa
+                    tipo: Jarras & Vasos
+                    preco: 200.00
+                    desconto: 10.00
+                    disponibilidade: disponivel
+                    prazoProducaoDias: null
+                    historia:
+                      - Queimado em forno a lenha.
+                    imagem: /api/v1/arquivos/pecas/0b9d1c2e-5f4a-4c3b-9d6e-2a1f8e7c4b30.jpg
+                    avaliacao: 4.50
+                    totalAvaliacoes: 12
+                    situacao: publicada
+                    materiais:
+                      - Barro
+                    autentica: true
+                    inativadoEm: null
+                erro: null
+                paginacao:
+                  pagina: 1
+                  tamanho: 12
+                  total: 1
+                  totalPaginas: 1
     post:
       tags:
         - Catálogo
@@ -559,6 +598,9 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/LoginRequisicao'
+            example:
+              email: maria@exemplo.com
+              senha: senha-segura-123
         required: true
       responses:
         '200':
@@ -567,6 +609,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CadastroPublicoRespostaUsuarioPublicoResposta'
+              example:
+                dados:
+                  id: af58b270-9491-4321-9b12-e6becf88a465
+                  nome: Maria Silva
+                  email: maria@exemplo.com
+                  papel: comprador
+                  perfil: comprador
+                  imagem: null
+                erro: null
   /api/v1/auth/entrar:
     post:
       tags:
@@ -595,6 +646,11 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CadastroPublicoRequisicao'
+            example:
+              nome: Maria Silva
+              email: maria@exemplo.com
+              senha: senha-segura-123
+              perfil: comprador
         required: true
       responses:
         '200':
@@ -603,6 +659,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CadastroPublicoRespostaUsuarioPublicoResposta'
+              example:
+                dados:
+                  id: af58b270-9491-4321-9b12-e6becf88a465
+                  nome: Maria Silva
+                  email: maria@exemplo.com
+                  papel: comprador
+                  perfil: comprador
+                  imagem: null
+                erro: null
   /api/v1/auth/alterar-senha:
     post:
       tags:
@@ -1415,6 +1480,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/JsonNode'
+            example:
+              sacola:
+                - slug: vaso-bojudo-de-barro
+                  quantidade: 1
         required: true
       responses:
         '200':
@@ -1495,6 +1564,14 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Checkout'
+            example:
+              itens:
+                - slug: vaso-bojudo-de-barro
+                  quantidade: 1
+              freteId: padrao
+              meio: checkout_pro
+              enderecoId: 6f1b7a52-2c3d-4e8f-9a10-5b4c3d2e1f00
+              observacao: Pode entregar em horário comercial.
         required: true
       responses:
         '202':
